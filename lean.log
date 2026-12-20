@@ -1,0 +1,68 @@
+Lean (version 4.33.1, x86_64-unknown-linux-gnu, commit 819816b2e0a3bf405af45ae5c7af2491d8f5bee6, Release)
+check Path.lean
+
+check Budget.lean
+
+check Rounds.lean
+'Latest.oneRound' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Latest.twoRound' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Latest.randomBound' depends on axioms: [propext, Classical.choice, Quot.sound]
+check Separation.lean
+'Latest.retrieve' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Latest.separation' depends on axioms: [propext, Classical.choice, Quot.sound]
+check Local.lean
+
+check Mask.lean
+'Latest.Greedy.mask' depends on axioms: [propext, Classical.choice, Quot.sound]
+check Charges.lean
+'Latest.discard' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Latest.mix' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Latest.tail' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Latest.singleton' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Latest.isolate' depends on axioms: [propext, Classical.choice, Quot.sound]
+check Obstruction.lean
+'Latest.Local.second' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Latest.Local.impossible' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Latest.Local.hidden' depends on axioms: [propext, Classical.choice, Quot.sound]
+check Blocks.lean
+'Latest.Local.deterministic' depends on axioms: [propext, Classical.choice, Quot.sound]
+check Random.lean
+'Latest.Hash.everyPivot' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Latest.Hash.permutationSingleton' depends on axioms: [propext]
+'Latest.Hash.budget' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Latest.Hash.bit' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Latest.Hash.relative' depends on axioms: [propext, Classical.choice, Quot.sound]
+check Geometry.lean
+'Latest.Geo.color' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Latest.Geo.normalize' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Latest.Geo.pack' depends on axioms: [propext, Classical.choice, Quot.sound]
+check Narrow.lean
+'Latest.Narrow.sign' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Latest.Narrow.fallback' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Latest.Narrow.earlyRisk' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Latest.Narrow.rate' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Latest.Narrow.bitBudget' depends on axioms: [propext, Classical.choice, Quot.sound]
+check Permutation.lean
+'Latest.Hash.balanced' depends on axioms: [propext, Classical.choice, Quot.sound]
+check Finite.lean
+'Latest.Finite.cyclic' depends on axioms: [propext, Quot.sound]
+'Latest.Finite.ceiling' does not depend on any axioms
+check Certificates.lean
+'Latest.Hash.sound' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Latest.Hash.recover' depends on axioms: [propext, Classical.choice, Quot.sound]
+replaying Path
+replaying Budget
+replaying Rounds
+replaying Separation
+replaying Local
+replaying Mask
+replaying Charges
+replaying Obstruction
+replaying Blocks
+replaying Random
+replaying Geometry
+replaying Narrow
+replaying Permutation
+replaying Finite
+replaying Certificates
+PASS 15 modules

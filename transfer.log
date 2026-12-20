@@ -1,0 +1,5 @@
+training and evaluation sizes 7813 680 parameters [[ 7.73201523 16.2284581 ]] [-1.70012988]
+64 positions {'hard2': 299, 'top': 77, 'stick': 320, 'sieve': 99, 'last0': 271} payload 391 later 141 no hit 24
+error query, target slot, chosen slot, chosen row in held-out table 5 58 63 525
+1024 positions {'hard2': 114, 'top': 58, 'stick': 69, 'sieve': 71, 'last0': 52} payload 248 later 466 no hit 0
+error query, target slot, chosen slot, chosen row in held-out table 0 959 1004 527

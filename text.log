@@ -1,0 +1,8 @@
+classifier 10003 3080 2799
+bank 412 query correct 586 earlier/none 46 later 159 wrong-key later 159 direct payload 478 position {'hard': 435, 'two': 435, 'stick': 440, 'sieve2': 366, 'softTwo': 445, 'top': 205, 'softThreshold': 440}
+failure seed, row, query row, true position, chosen, selected sentence row 412 0 862 215 644 2701
+bank 638 query correct 575 earlier/none 67 later 133 wrong-key later 133 direct payload 481 position {'hard': 440, 'two': 440, 'stick': 439, 'sieve2': 337, 'softTwo': 445, 'top': 175, 'softThreshold': 441}
+failure seed, row, query row, true position, chosen, selected sentence row 638 14 450 529 730 2852
+bank 957 query correct 572 earlier/none 63 later 139 wrong-key later 139 direct payload 486 position {'hard': 438, 'two': 438, 'stick': 443, 'sieve2': 348, 'softTwo': 440, 'top': 191, 'softThreshold': 438}
+failure seed, row, query row, true position, chosen, selected sentence row 957 0 233 625 1002 2599
+memory N 72 top,last,stick,sieve2,oracle-top,oracle-last (new,old,literal substring) [[23, 22, 17], [0, 0, 9], [41, 3, 41], [25, 16, 29], [39, 33, 28], [72, 0, 46]]
