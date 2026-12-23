@@ -59,9 +59,12 @@ def main():
                 assert output.strip()==Path(name+'.log').read_text().strip()
         if cfg.pdf:
             import shutil
-            for f in ['paper.txt','typeset.py']:
+            for f in ['paper.tex','typeset.py','build.py','check_pdf.py']:
                 shutil.copyfile(f,root/f)
+            if Path('jmlr2e.sty').is_file():
+                shutil.copyfile('jmlr2e.sty',root/'jmlr2e.sty')
             print(run(root/'typeset.py'))
+            print(run(root/'check_pdf.py'))
             print('PDF byte match',Path('paper.pdf').read_bytes()==(root/'paper.pdf').read_bytes())
     print('PASS. Compare printed numerical and PDF diagnostics for platform variation.')
 

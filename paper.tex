@@ -1,0 +1,538 @@
+% Independent preprint. See BUILD.md for the pinned upstream style.
+\documentclass[twoside,11pt]{article}
+\usepackage[preprint]{jmlr2e}
+\usepackage{amsmath}
+\usepackage{booktabs}
+\hypersetup{pdftitle={How Many Updates Can a Softmax Reader Search?},pdfauthor={}}
+\ShortHeadings{How Many Updates Can a Softmax Reader Search?}{}
+\firstpageno{1}
+
+\begin{document}
+\title{How Many Updates Can a Softmax Reader Search?}
+\author{}
+\maketitle
+\thispagestyle{plain}
+\raggedbottom
+\widowpenalty=10000
+\displaywidowpenalty=10000
+\clubpenalty=10000
+
+\begin{abstract}
+A file says to send notifications by email. A later entry switches them to text messages. Thousands of unrelated entries follow. A reader may recognize both updates perfectly and still return the wrong one. How much can it gain by choosing where to look a second time?
+
+We study recovery of the last matching position from a fixed table. Each head returns a bounded softmax average with an adversarial error of at most $\varepsilon$ in every coordinate. Scores span at most $\log(256n)$ on $n$ records. The controller sees only these averages. With the same total of $2H$ head calls, the capacities in Table~\ref{tab:5} hold for fixed $0 < \varepsilon \le 1/8$.
+
+All three upper bounds allow arbitrarily wide outputs. The randomized guarantee holds on every fixed history with probability at least $2/3$, simultaneously over corruptions that know the random seed. Thus the logarithm distinguishes two quantifier orders even with unrestricted decoding.
+
+For a fixed binary match predicate and fixed $r$-dimensional dot-product keys, the two-round order becomes $\Theta(H (\log H)^{(r-1)/2})$, for every fixed positive integer $r$. Logarithmic key dimension is necessary and sufficient to reach quadratic capacity. This key dimension differs from the number of returned coordinates.
+
+\end{abstract}
+\begin{keywords}
+softmax attention, adaptive retrieval, associative recall, adversarial noise, lower bounds
+\end{keywords}
+
+\begin{table}[!htb]
+\centering
+\small
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lll@{}}
+\toprule
+Reader & Largest history, in order & Output coordinates per head \\
+\midrule
+One parallel batch & $\Theta(H)$ & One suffices \\
+Two batches, deterministic & $\Theta(H^2)$ & One suffices \\
+Two batches, randomized & $\Theta(H^2 \log H)$ & $O(\log \log H)$ suffice \\
+\bottomrule
+\end{tabular*}
+\caption{Robust capacity at $2H$ calls and fixed $0<\varepsilon\le 1/8$.}\label{tab:5}
+\end{table}
+
+\section*{Why two rounds help}
+
+A head can put appreciable mass on only a few successive revisions. This limits one batch. Two batches can first locate a block and then spend every second-round call inside that block. Proving this strategy optimal for deterministic readers requires hiding a whole family of sparse updates at once. Randomized readers can escape that obstruction by protecting just the last update of each fixed input.
+
+A finite counterexample cautions against equating these growth rates with measured accuracy. On 1,024 records, a better 11-coordinate code makes a previously weak parallel reader exact. An explicit scan remains competitive with learned matching. In small trained readers, a change of training mix reverses which reader wins. The results describe robust access to stored information. They give no general speedup or language-model accuracy guarantee.
+
+\section{The access model}\label{sec:1}
+
+\textbf{Task.} Number the $n$ records in chronological order. Given a key, return the largest index with that key and an active write, or zero if absent. Each active write replaces one field completely. Eligibility, including any validity condition, is locally decidable. The basic lower-bound inputs are binary strings, with $1$ meaning a hit. A payload is an optional extra field. Inferring permissions or effective dates from prose is a separate problem.
+
+\textbf{One call.} We allow one fixed null record besides the $n$ real records. For each head, the value vector at a slot depends only on the slot and its record, with every coordinate in $[-1,1]$. Head-specific local features may be prepared in advance. At a fixed query, seed and prior transcript the score is a function of one record and its index. Its range over all slots and possible local states, including the null, has width at most $B$. Adding a common constant has no effect. Hence we can take
+\[
+ 1\le w_i\le \exp(B)=Cn,\qquad z=\frac{\sum_i w_i v_i}{\sum_i w_i}.
+\]
+
+No mask, total mass, individual weight, auxiliary history-dependent query state or direct record access is available. Our impossibility arguments even allow values to be chosen locally afresh at each fixed transcript. The constructions use immutable values. In the free scoring model the score can test equality with the query. Section~\ref{sec:6} restricts how scores can be formed.
+
+\textbf{Noise and timing.} Every call returns $z$ plus an arbitrary vector in $[-\varepsilon,\varepsilon]^{d}$. Each batch is parallel. A controller with unrestricted computation may select later queries using earlier corrupted outputs. A fixed second batch with no dependence on the first is a single batch for our purposes. Use $2H$ calls at once or $H$ followed by $H$. Unused slots can be padded.
+
+\textbf{Success.} A deterministic reader must succeed for every input and every allowed error sequence. Draw all random coins before the run. For each input, at least a $2/3$ fraction of seed probability must give correctness for every admissible error sequence on that input. The input is fixed before the draw. Seeds can specify local maps, including a reusable permutation, but no table is rewritten mid-run. If a single good seed must work on every input, the deterministic bound applies. We assume measurable success events.
+
+\begin{theorem}\label{thm:1}
+The three orders in Table~\ref{tab:5} hold as $H$ grows. Unless specified, $\log$ is natural and $C = 256$. We prove upper bounds for any fixed positive $C$ and give the dependence of our constructions on small $C$ in Section~\ref{sec:7}. Capacity is the largest feasible $n$, with length-dependent designs allowed.
+\end{theorem}
+
+\section{Variation along the edit path}\label{sec:2}
+
+Fix the query. Let $m = \lfloor n/2\rfloor$ and activate positions 1 through $j$ for $j = 0,\ldots,m$. Adjacent answers differ. The untoggled tail alone supplies at least $n/2$ mass. For one head write $a_{i}$, $b_{i}$ for the old and new weights at $i$. At the two ends of edge $i$ the changed record has respective fractions $p$ and $q$. All other records have the same conditional mean $c$. In any coordinate the two means are $(1-p)c + px$ and $(1-q)c + qy$. Their distance is at most $2 \max(p,q)$, by taking extrema in the cube. If every head has $p,q \le \varepsilon$, the coordinatewise midpoints are admissible on both histories.
+
+\subsubsection*{A head has few large changes}
+
+Scan forward, retaining the new weights with $q > \varepsilon$. If $S$ is $n/2$ plus the previously retained weights, the next retained weight exceeds $\varepsilon S/(1-\varepsilon)$. Each such event multiplies $S$ by more than $1/(1-\varepsilon)$. The old weights obey the same rule scanned backwards. Write $K$ for the largest positive $k$ satisfying the inequality below, or zero if none does.
+\[
+ \varepsilon(1-\varepsilon)^{-k}<2C.
+\]
+
+The cap $Cn$ makes $K$ independent of $n$ and $d$. Thus at most $2K$ edges per head can force a change of transcript. For a fixed seed call an edge good if both endpoints are robustly correct. Each edge is good with probability at least $1/3$ by the union bound. A single batch of $2H$ heads therefore requires $m/3 \le 4KH$. In the deterministic case replace $m/3$ by $m$. For a matching lower order, use a head per slot with the detection rule in Section~\ref{sec:3}.
+
+\subsubsection*{All changes together}
+
+Charge each edge the largest coordinate change across the first $H$ heads. This is at most twice the sum of $p+q$ over those heads. With $S$ now tracking all preceding new weights plus $n/2$, each new fraction is at most $b/(S+b) \le \log(S+b) - \log S$. Reversing for the old weights yields a total charge $V \le 4H \log(1+2Cm)$.
+
+Partition the path greedily, keeping each segment's internal charge at most $\varepsilon$. Each cut consumes more than $\varepsilon$ including its crossing edge, so there are at most $1+V/\varepsilon$ segments. Inside one segment the initial first-batch response is legal everywhere. The second batch is now fixed. The same large-change argument bounds good internal edges by $2KH$ per segment. Counting cut edges too gives
+\[
+ \frac{m}{3}\le (1+V/\varepsilon)(1+2KH).
+\]
+
+This implies $n = O(H^2 \log H)$, since $n/\log n$ eventually increases and substituting a sufficiently large multiple of $H^2 \log H$ violates the inequality.
+
+\section{The deterministic \texorpdfstring{$H^2$}{quadratic} limit}\label{sec:3}
+
+\textbf{Construction.} For $n \le H^2$, divide the table into $H$ consecutive blocks of size at most $H$. In each first head give weight $8n$ to hits in its block and 1 elsewhere, with real values $+1$. A null of weight $n$ has value $-1$. For $k$ hits in the designated set, the mean is $(8n-1)k / (2n+(8n-1)k)$. It is zero for no hits and at least $7/9$ otherwise. Threshold at $1/2$. Inspect each offset of the last positive block by the same test in round two. If no block is positive, return zero.
+
+\subsubsection*{Hiding many possible last writes}
+
+The logarithm in Section~\ref{sec:2} counts small changes. To remove it, the adversary will choose earlier writes in response to the second-batch design. Scale all weights by $2/n$, so the reserved tail weighs at least one and individual weights are at most $A = 2C$. Set
+\[
+ L=\left\lceil\frac{4A}{\varepsilon^2}\right\rceil,\qquad t=\lceil\sqrt H\rceil,\qquad k=\left\lfloor\frac{HL}{t}\right\rfloor+tL+1.
+\]
+
+Use $N = 40H$ consecutive blocks of $W = 8HL$ slots each in the first half, assuming they fit. As a reference for block $i$, activate all earlier blocks and leave $i$ and all later slots inactive. We seek a block with many slots in which any $k$ or fewer activations can share its exact reference reply.
+
+For a first head let $P_{i}$ be one plus the new mass of earlier blocks and $Q_{i+1}$ one plus the old mass of later blocks. The actual mass $F$ outside $i$ dominates each. Mark a slot in $i$ if either of its two masses exceeds $uF$, where $u = \varepsilon /(4k)$. With $r_{i}$ marks, and new and old block masses $x,y$, we have $x+y \ge r_{i}uF$. Therefore
+\[
+ \frac{P_{i+1}}{P_i}\frac{Q_i}{Q_{i+1}}=\left(1+\frac{x}{P_i}\right)\left(1+\frac{y}{Q_{i+1}}\right)\ge 1+ur_i.
+\]
+
+Take logs and use the chord from 0 to $W$ of $\log(1+us)$. Summing telescopes on both sides of the block, giving
+\[
+ \left(\sum_i r_i\right)\log(1+uW)\le 2W\log(1+NWA).
+\]
+
+The log ratio on the right divided by $\log(1+uW)$, including the factor 2, tends to 8. Consequently, for large $H$ the $H$ heads together mark fewer than $NW/2$ slots, even counting duplicates. Some block retains more than $W/2$ unmarked slots $U$. For any subset of at most $k$ such slots, each changed mass fraction as a group is at most $ku$ on either side. The mean moves by at most $4ku \le \varepsilon$, so the reference reply works.
+
+\section{Hiding the final write}\label{sec:4}
+
+Fix that common first reply. Each second head $h$ now has fixed local weights. In $U$, put a slot into $A_{h}$ if its new weight exceeds $\varepsilon /2$, and into $D_{h}$ if its old weight exceeds $\varepsilon /2$. Skip as possible targets the first $L$ members of each $A_{h}$ and the last $L$ of each $D_{h}$. These slots remain usable as interference. At most $2HL$ targets have been excluded.
+
+\subsubsection*{An ordered covering argument}
+
+Scan all of $U$ from left to right. Maintain a set $S$, initially empty. Call row $h$ unsatisfied until $S$ contains $L$ members of $A_{h}$. Insert a slot into $S$ whenever it belongs to at least $t$ currently unsatisfied rows. Each insertion raises the sum of capped counts by at least $t$, and that sum is at most $HL$. Thus $|S| \le \lfloor HL/t\rfloor$.
+
+There is a target $j$ outside $S$ and outside the skipped targets, since $|U| > 4HL$. At the time $j$ was scanned, fewer than $t$ unsatisfied rows contained it. Keep the members of $S$ before $j$. For each of those remaining rows add $L$ earlier members of $A_{h}$, possible by the first exclusion. The resulting set $R$ has at most $k-1$ elements, all earlier than $j$.
+
+\begin{quote}
+The same $R$ works for every second head. Its construction uses the actual second batch. A different set for each head would fail to establish a collision.
+\end{quote}
+
+Compare activating $R$ with activating $R$ and $j$. If $j$ lies in $A_{h}$, at least $L$ activated earlier slots each supply mass above $\varepsilon /2$. If $j$ lies in $D_{h}$, at least $L$ inactive later slots do so. Thus either corresponding weight is at most $\varepsilon /2$ or the denominator is at least $L\varepsilon /2$, giving a fraction at most $2A/(L\varepsilon) \le \varepsilon /2$ in the latter case as well. Both histories admit the common first reply. The second replies have a common midpoint. The two last positions differ, proving impossibility whenever the blocks fit and $H$ is large. This completes the deterministic upper bound.\nobreak\hfill\BlackBox
+
+\subsubsection*{What the adversary knows}
+
+For a randomized algorithm, choosing $R$ after seeing its seed would change the input with the seed. The argument proves no such randomized upper bound. Conversely, a distribution over fixed second batches that ignores first replies still falls under Section~\ref{sec:2}'s one-batch bound.
+
+The position task is primary. The path upper bounds also apply to a returned bit by alternating payloads along the path. For this deterministic obstruction use candidate pairs instead of singletons, with payloads $0$ then $1$. Mark pairs by their combined old or new mass and double $A$. Activate whole earlier pairs in $R$, then compare activating only the first slot of pair $j$ with activating both. The first reply is still legal and the two last bits differ.
+
+\section{The extra logarithm}\label{sec:5}
+
+Let $m$ be the largest power of two at most $H/6$, $G = \lfloor H/2\rfloor$, and $D = 1+\lfloor (\log_2 m)/2\rfloor$. Use $n = GmD$. Each of $G$ groups consists of $D$ levels of $m$ slots in time order. The two first-round heads per group are a presence detector and a head measuring suffixes. Allow at most $3n$ total real background weight per call, including all non-designated slots. The free scorer uses weight one on each of them. This extra slack will allow a dot-product implementation.
+
+\textbf{Locating a pivot.} Give the null mass $16n$ and zero value. The detector boosts each local hit to $256n$, using value $1$ at all real records. Its mean is at most $3/19$ if empty and at least $256/272$ otherwise. Use threshold $1/2$. Consider the last nonempty group. If there is none, report absence. Its second head assigns hits at levels $j = 0,\ldots,D-1$ the weights
+\[
+ W_j=256n\cdot 2^{j-D+1}.
+\]
+
+The value coordinates indicate level suffixes, irrespective of group. Use the largest index $p$ whose observed suffix exceeds $1/2$, defaulting to zero. A passing suffix contains a designated hit since background alone contributes at most $3/19$. The last hit's level $q$ is at least $p$. The designated mass $R$ strictly after $p$ is at most $5/8$ of total $Z$, including when $p$ is final. Since $Z-R \le 19n+2mW_{p}$, and $mW_{p} \ge 256n$, we obtain $R \le 4mW_{p}$. Level $p+\ell$ therefore has at most $4m/2^{\ell}$ hits for $\ell \ge 1$.
+
+\textbf{Isolation.} Draw one uniform permutation of offsets $0,\ldots,m-1$. At level $p+\ell$ allocate $B_{\ell} = \min(m,16m/2^{\ell})$ heads. Bucket by the permuted offset modulo $B_{\ell}$. These powers of two sum to less than $6m$, including the five initial full levels when present. All buckets at all permissible pivots use the same permutation.
+
+Let $p^{*}$ be the smallest pivot allowed by any first-round errors for this input. The first batch ignores the permutation. The coarsest possible partition of level $q$ has $B = B_{q-p^{*}}$ buckets. If $B=m$, no other hit collides with the target. Otherwise level $q$ has at most $B/4$ hits. Each rival collides with probability $(m/B-1)/(m-1) \le 1/B$. By a union bound the failure probability is at most $1/4$. Every other permissible pivot refines this partition. So the same seed protects the target for all errors, including errors chosen after seeing that seed.
+
+\subsection{Certifying a bucket}\label{sec:5.1}
+
+A decoder must reject mixtures that might appear to identify a later record. This is possible with one extra coordinate, without decoding an error-correcting code.
+
+Give each designated hit in the bucket weight $128n$. Give the null that same weight. For the test coordinate use $+1$ on all real records and $-1$ on the null. Write $b$ for the remaining real mass divided by $n$, so $0 \le b \le 3$. With $k$ designated hits the clean test in Table~\ref{tab:68} is
+\[
+ y=\frac{128k+b-128}{128k+b+128}.
+\]
+
+\begin{table}[!htb]
+\centering
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lll@{}}
+\toprule
+Hits in bucket & Clean test & Decision after error $\le 1/8$ \\
+\midrule
+0 & At most $-125/131$ & Reject \\
+1 & Between 0 and $3/259$ & Accept \\
+2 or more & At least $1/3$ & Reject \\
+\bottomrule
+\end{tabular*}
+\caption{Singleton certification with background mass $0\le b\le 3$.}\label{tab:68}
+\end{table}
+
+Accept exactly when the corrupted test lies strictly between $-1/6$ and $1/6$. For the other coordinates use the signed binary offset of each real slot and zero on the null. In an accepted bucket each signed bit has magnitude at least $125/259$ in its correct direction. Recover the position from group, level and offset. Taking the latest certificate cannot invent a later hit and succeeds whenever the actual last hit is isolated. One additional sign coordinate retrieves its binary payload. The per-input success probability is at least $3/4$. This proves the randomized lower bound of Theorem~\ref{thm:1} with $d = O(\log H)$.
+
+\subsubsection*{What randomness and extra width cost}
+
+One table of $m$ permuted addresses suffices, with $O(m \log m)$ bits. Upon choosing the seed, each head can store its local eligibility and address features permanently. Different seeds can entail different encodings. Our guarantee does not cover arbitrary histories chosen after inspecting the stored permutation. A fixed successful draw for every history would contradict Section~\ref{sec:4}.
+
+The output width of the first suffix head and of the second certificate head can be padded to their maximum. Section~\ref{sec:5.2} reduces the output width further. Section~\ref{sec:5.3} also gives a stronger guarantee at width one.
+
+\textbf{A repeat promise.} If at most $s$ writes match, one parallel batch of $4s$ buckets already suffices with high constant probability for each fixed input. Hash positions independently into these buckets. A union bound isolates the final hit and the same certificate with absolute position bits suffices. Hence the unrestricted upper bounds need histories with many possible writes. An explicit index can store the last value directly if keys are known.
+
+\subsection{Using fewer output coordinates}\label{sec:5.2}
+
+% Preserve the original statement numbers across sections.
+\setcounter{theorem}{3}
+\begin{proposition}\label{thm:4}
+The randomized order in Theorem~\ref{thm:1} is attainable with $d = O(\log \log H)$. The constants are asymptotic. The direct construction above is preferable at ordinary lengths.
+\end{proposition}
+
+\noindent\textbf{Proof}\enspace
+Let $m$ be the largest power of two at most $H/20$. Put
+\[
+ P = 128,\quad D = 1+\lfloor (\log_2 m)/(4P)\rfloor,\quad G = \lfloor H/2\rfloor,\quad n = GmD.
+\]
+Keep the presence detector. Replace the suffix head by a randomized head that reports the binary address of a single dominant level. This draws on inverse-uniform scaling in streaming \citep{jow}. For each level $j$ take independent $U_{j}$ uniform on $(0,1)$. In the ideal calculation a hit at that level has weight
+\[
+ \frac{n}{m}\,2^{Pj}U_j^{-P}.
+\]
+
+For each input we analyze the fixed last nonempty group. Let $k_{j}$ count its hits at level $j$. Omit empty levels, set $r_{j} = 2^{j}(k_{j}/m)^{1/P}$, and let $Y_{j} = U_{j}/r_{j}$. Thus level mass is $nY_{j}^{-P}$. Call $p$ the minimizing index. Ties have probability zero.
+
+\subsubsection*{Why one level dominates}
+
+Set $R = \max r_{j}$, $b = 1/R$, and $S(x) = \prod_{j}(1-r_{j}x)$ on $[0,b]$. Let $T$ be the sum of rival level masses divided by winning mass. For winner $j$ with time $x$ and rival $i$ with time $y \ge x$, integrating the ratio against the rival density gives
+\[
+ \int_x^{1/r_i}\left(\frac{x}{y}\right)^P r_i\,dy\le \frac{r_i x}{P-1}.
+\]
+
+The winner density contributes $r_{j}$ and all remaining levels contribute their survival factors. Summing over ordered pairs gives the second derivative of the displayed polynomial. Hence
+\[
+ \mathbb E T\le \frac{1}{P-1}\int_0^b x S''(x)\,dx=\frac{1+b S'(b)}{P-1}\le \frac{1}{127}.
+\]
+
+In particular $T \le 1/10$ except with probability at most $10/127$. This estimate needs no independence between the final decoder and the observed pivot.
+
+\subsubsection*{Why the winner is far enough right}
+
+If some level $p+\ell$ with $\ell > 16$ has more than $m/2^{\ell}$ hits, then $R > 2^{p}\cdot 2^{\ell (1-1/P)} > 256 \cdot 2^{p}$. For any such possible $p$ the probability of beating a level of rate $R$ is at most $r_{p}/R \le 2^{p}/R$. Summing over all $p$ with $256 \cdot 2^{p} < R$ gives at most $1/128$.
+
+\subsection{Bounded scores and simultaneous errors}\label{sec:5.3}
+
+\textbf{Finite seeds.} Round each $U$ upwards to the next multiple of $1/m$, round the resulting weight up to an integer and clip it to $[1,256n]$. Except with probability at most $D m^{-1/(4P)}$, all the relevant uniforms exceed $m^{-1/(4P)}$. On this event the ideal weights lie between $n/m$ and $n/\sqrt{m}$. There is no clipping for large $m$. Each implemented weight divided by its ideal value is between $(1+m^{-1+1/(4P)})^{-P}$ and $1+m/n$. Uniformly for sufficiently large $m$ these bounds lie in $[0.95,1.05]$. When $T \le 1/10$, the same level therefore still wins, with rival mass at most $1/8$ of its mass. Integer weights can be tabulated from rational powers before use.
+
+\textbf{Reading the index.} Use a real-record indicator and signed binary level bits, with a zero null of weight $16n$. In units of $n$, let $M$ denote all real mass, $W$ the winning level's designated mass. The background is at most 3, so $M \le 3+9W/8$. If the corrupted indicator exceeds $5/8$ then $M/(M+16) > 1/2$, giving $M > 16$. Every winning bit in its correct direction is at least $(2W-M)/(M+16) > 1/8$. Use the decoded level. Otherwise $M \le 48$ and use pivot zero. In that case each $\ell > 16$ has at most $m/2^{\ell}$ hits, since each implemented designated hit there weighs at least $(n/m)2^{P\ell}$. If the indicator is ambiguous, both pivots are safe.
+
+\textbf{Finishing with scalar heads.} For distance $\ell \ge 0$ use $\min(m,2^{16}m/2^{\ell})$ nested buckets. For $\ell \le 16$ each has at most one slot. At $\ell = 16+j$ with $j$ positive, use one test call plus $j$ calls for the high bits of the permuted offset in each bucket. The low bits equal the bucket number. The controller knows the inverse permutation. These are fixed local values. Total calls are bounded by
+\[
+ 17m+m\sum_{j\ge 1}\frac{1+j}{2^j}=20m.
+\]
+
+Smallest possible pivot again gives the coarsest target bucket. Conditional on the level coins, a fresh independent permutation fails with probability at most $2^{-16}$. Total failure is at most $10/127 + 1/128 + D m^{-1/(4P)} + 2^{-16}$, below $1/3$ eventually. The widest reply uses one plus $\lceil \log_2 D\rceil$ coordinates. Since the smallest bucket count is at least $\sqrt{m}$, the eligibility bound of Section~\ref{sec:6.2} also applies. The coarse constants here require extremely long histories. No practical speed claim is implied.\nobreak\hfill\BlackBox\par\smallskip
+
+\subsubsection*{If every head must return one scalar}
+
+Each group needs one detector and $1+\lceil \log_2 D\rceil$ identical copies of the pivot score, with one value coordinate per copy. All copies use the same level coins. Set $G = \lfloor H/(2+\lceil \log_2 D\rceil)\rfloor$ and keep the scalar second batch. The noise guarantee already allows the coordinates to be corrupted separately. The resulting lower bound is $\Omega(H^2 \log H / \log \log H)$. Closing the remaining $\log \log H$ gap at fixed output width is open here.
+
+\section{Fixed keys and dot products}\label{sec:6}
+
+\setcounter{theorem}{1}
+\begin{theorem}\label{thm:2}
+At each call slot hold fixed one local key map into real $r$-space, with score equal to a query-key dot product. Include scaling in the query. There is no transcript-dependent choice of a new key table. Keep the common score-span requirement across possible local states. For a binary match input and each fixed $r \ge 1$, deterministic and randomized two-batch capacity both have order $H (\log H)^{(r-1)/2}$. The upper bound allows arbitrary value width and the lower bound uses $d = 1$. To reach $n \ge H^{1+c}$ for fixed $c > 0$ requires $r = \Omega(\log H)$.
+\end{theorem}
+
+\subsubsection*{Which edits can one slot ever see?}
+
+\noindent\textbf{Proof}\enspace
+Fix a seed and the path of Section~\ref{sec:2}. If an edge is good, some call slot, at some common prior transcript, must give its changed record mass fraction above $\varepsilon$ on one side. Otherwise, match first outputs by midpoints and repeat for the second batch. Consider one slot and the new side. The old side works in reverse order.
+
+For each witnessed index $j$ choose one such query. Its target score exceeds the minimum possible score for that query by at least $\log(\varepsilon n)$, since there are $n$ real records. It is within $K = \log(C/\varepsilon)$ of the maximum. For any $T > 0$, at most $\exp(T)/\varepsilon$ earlier keys in this list score within $T$ below the target or higher, since all those earlier new keys occur in the witnessing input. Color greedily in order, avoiding these earlier neighbors' colors. This needs at most $1+\lfloor \exp(T)/\varepsilon \rfloor$ colors. Within one color each later query favors its own key over each earlier key by at least $T$. The reverse comparison may lose at most $K$.
+
+\subsubsection*{A coordinate chart for arbitrary finite keys}
+
+Translate all possible keys by one of them. Choose $s \le r$ independent translated keys giving maximum absolute determinant in their span. A basis exists since this binary table is finite. Cramer's rule puts every translated key $y$ in $[-1,1]^{s}$. The query coordinates $x$, defined by evaluating on the basis and dividing by $B$, also lie in that cube. Relative scores are $B$ times dot products. When $n$ is large, $\log(\varepsilon n) \ge B/2$. The score range on these keys forces $\max |x_{j}| \ge 1/(4r)$, excluding $s=0$.
+
+Divide the queries into at most $2s$ charts by a signed coordinate of maximum magnitude. On a chart normalize each query by that magnitude. The chosen coordinate is now constant. Taking $T = 4rK+1$, a same-color pair in the chart satisfies the inequality in Section~\ref{sec:6.1}.
+
+\subsection{Counting directions}\label{sec:6.1}
+
+Delete the constant coordinate of each normalized query and the corresponding key coordinate. Call the projections $a$ and $b$. For two distinct witnessed indices $i$ and $j$ of one color and chart, add the two directed margins, each divided by $B$ and by its query's own maximum coordinate magnitude. The better direction contributes at least $T/B$, the other at least $-4rK/B$. Thus
+\[
+ (a_i-a_j)\cdot (b_i-b_j)\ge 1/B.
+\]
+
+Consequently the points $a+b$ in $[-2,2]^{s-1}$ are separated by Euclidean distance at least $2/\sqrt{B}$, using the squared norm of the difference of the two increments. Partition the cube into cells of diameter less than $2/\sqrt{B}$. There are $O_{r}((1+B)^{(r-1)/2})$ such cells, including a single cell for $s=1$. Summing over charts, colors, directions and call slots, and using the expected good-edge count, gives $n = O_{r}(H (\log n)^{(r-1)/2})$. As in Section~\ref{sec:2} this gives the stated bound in $H$.
+
+\textbf{Growing rank.} If $n \ge H^{1+c}$, some seed, slot and direction witness $M \ge \mathrm{constant} \cdot n/H$ edges. Take $T = (\log M)/2$. Greedy coloring leaves a color of size $\Omega(\sqrt{M})$. For any two of these queries the score vectors differ, in the seminorm given by maximum absolute pairwise score difference, by at least $T-K$. More precisely, apply that seminorm to their difference and test the two target keys.
+
+Quotient by constant vectors to obtain a norm in dimension at most $r$. Each vector lies in the ball of radius $B$. Disjoint balls of radius $(T-K)/2$ then give
+\[
+ \Omega(\sqrt M)\le\left(1+\frac{2B}{T-K}\right)^r.
+\]
+
+Here $B/(T-K)$ stays bounded in terms of $c$ and the fixed model constants. This proves the logarithmic necessity, without constants exponential in $r$ hidden in the packing scale.
+
+\subsubsection*{A matching fixed-rank reader}
+
+Use $G$ groups of $H$ records. For $r=1$ take $G=1$. For $r>1$ place $G$ unit vectors on a patch in the positive orthant. Use a regular grid of mesh $L/\sqrt{\log H}$ on $[0,1/(2\sqrt{r})]^{r-1}$, appending the positive square root that makes each vector unit. Then $G$ has order $(\log H)^{(r-1)/2}$ and is at most $H$ eventually. Use $G$ first heads, each scoring $B$ on local hits of its own group and zero otherwise. This uses one key coordinate. Return the local hit indicator restricted to the group, with a zero null at score zero.
+
+\subsection{Addressing with limited leakage}\label{sec:6.2}
+
+Use $H$ second heads, one per offset. At matching records of that offset, store the vector of the record's group and value $1$. Elsewhere use key and value zero, including the null. Query with $B$ times the selected unit vector. Every score is in $[0,B]$. For a rival at grid displacement $z$ the weight is at most
+\[
+ Cn\exp\!\left(-L^2\lVert z\rVert^2/2\right),
+\]
+since one minus the unit-vector dot product is half the squared distance and $B \ge \log H$. Choose the constant $L$ so that the sum over nonzero integer displacements in $r-1$ dimensions is at most $1/(16C)$. Such a choice follows by multiplying the convergent one-dimensional Gaussian sums and letting $L$ grow.
+
+Off-target mass from eligible hits is then at most $n/16$. Without the target the mean is at most $1/16$. With it the mean is at least $Cn/(Cn+n+1)$. Threshold at $1/2$ in each batch and take the latest positive index. This proves Theorem~\ref{thm:2}.\nobreak\hfill\BlackBox\par\smallskip
+
+\subsubsection*{Logarithmic rank suffices for both constructions}
+
+Here is a separate implementation for a finite alphabet of $U$ keys. An address includes the key and any required group and level. For $M$ possible addresses, use nonnegative unit vectors of dimension $O(\log(2M))$ with inner products at most $1/8$ between different vectors. To see existence, independently concatenate $s$ random one-hot symbols from an alphabet of size 64 and divide by $\sqrt{s}$. The probability of at least $s/8$ agreements is bounded by $(8e/64)^{s/8}$ by the binomial bound, taking $s$ divisible by eight. A union bound over pairs suffices. A table can be sampled and verified before use.
+
+To address a slot with desired weight $W$, use its code scaled by $\log W$ as key, with unscaled query code. Ineligible keys are zero. A separate constant coordinate gives the prescribed null score. Each unintended eligible key weighs at most $(256n)^{1/8}$. For the quadratic reader, a head has at most $H$ eligible positions. For the randomized reader, a first head covers $mD$ slots. In round two dedicate a head to a distance $\ell$ and a bucket. Store the group, level and key code only at offsets assigned to that bucket. The query specifies the chosen group, $p+\ell$ and requested key. Empty levels receive no boost. At most $n/B_{\ell}$ slots are eligible because the permutation is balanced. Here $B_{\ell} \ge \sqrt{m}$.
+
+Thus unintended mass above baseline is $o(n)$ in both constructions. In Section~\ref{sec:3} the null of weight $n$ still lets threshold $1/2$ work for large $n$. Sections~\ref{sec:5} and~\ref{sec:5.1} already allow $3n$ background. This yields $O(\log(HU))$ key coordinates. The dictionary, position features, hard routing and arbitrary controller are real resources. We have proved a dot-product readout result, without implementing a full Transformer block.
+
+\section{Which assumptions matter?}\label{sec:7}
+
+\textbf{Constants and score scale.} With general $B$, one changed record has mass at most $\exp(B)/(\exp(B)+n-1)$. If this is at most $\varepsilon$, matching by midpoints defeats any number of adaptive calls on two adjacent histories. At the other extreme, exponentially growing weights in time can give the latest hit a constant majority in one call if $B$ may grow linearly with $n$. For example, boost hit $i$ to $8n \cdot 4^{i-1}$, give all other slots weight one, and use signed position bits and a separate presence test with a suitable null. A null of weight $n$ with zero value and real presence value $1$ separates absence ($1/2$) from presence (at least $8/9$).
+
+For any fixed $C > 0$ the three free-score orders hold with $O(\log H)$ output width for sufficiently small fixed $\varepsilon$. For clarity, choose a null of weight $cn$ with $c = C/2$. Use presence values $+1$ on real slots and $-1$ at the null. Boost designated hits to $cn$. The mean as a function of $k$ hits is $(1-c+k(c-1/n))/(1+c+k(c-1/n))$. The gaps from zero to one and from one to two converge to positive constants. The singleton bit can use an offset code centered over all real slots, giving magnitude $(c-1/n)/(1+2c-1/n)$. For Section~\ref{sec:5} use ramp ceiling $cn$ and a null of weight $cn$. A background suffix can contribute up to $1/(1+c)$. Use a threshold strictly between that and one. For sufficiently small $\varepsilon$, the right-tail bound becomes a constant depending on $c$ times $m/2^{\ell}$. Increase the leading bucket constant to a power of two accordingly, and reduce $m$ by a constant factor. This argument uses exact local scores.
+
+\textbf{Local context.} Suppose changing one raw slot affects a known neighborhood of at most $w$ consecutive stored slots, with fixed window offsets. Pick evenly spaced writes so the neighborhoods are disjoint and keep a constant fraction of the table fixed. Each neighborhood becomes a super-record with aggregate weight at most $2Cw$ after rescaling and a bounded conditional mean. Sections~\ref{sec:2}--\ref{sec:4} give the same upper orders for fixed $w$. The lower constructions may ignore context. A global latest flag for the queried binary predicate removes this restriction. A single head can address the unique flag and read its signed position. Producing that flag already requires resolving precedence.
+
+\textbf{Relative error.} With fixed relative error below one, use uniform weights and one coordinate per position, zero except for the corresponding local hit. Positivity survives, so fixed absolute error is essential to the width-independent bound. Even one coordinate suffices with real arithmetic and adequate exponent range. Use alternating signs times $4^{i-n}$ on hits, zero otherwise. The last term determines the sign, yielding the parity of the last index. For full position decode use positive powers with a ratio large enough to separate the relative-error intervals for consecutive indices. Zero identifies absence.
+
+\section{Numerical and finite regimes}\label{sec:8}
+
+\textbf{Finite precision.} The order-optimal free-score constructions at $C = 256$ can use integer unnormalized weights. In the randomized construction $m$ divides $n$, so even the ramp is integral. Denominators and signed sums for binary values are $O(n^2)$, requiring $O(\log n)$ bits, followed by constant-precision output rounding within the spare margins. This is a rational implementation of the averages. It does not require floating-point evaluation of logarithms. For scores perturbed individually by at most $\eta$, ratios of new to old normalized masses lie between $\exp(-2\eta)$ and $\exp(2\eta)$. The resulting coordinate error is at most $\exp(2\eta)-1$. Add any absolute value error and accumulation error. For the stated margins one can budget a small fixed extra error, for example $1/256$ at $\varepsilon = 1/8$ in the explicit $C = 256$ constructions, using the same inequalities with the slightly larger radius and, in Section~\ref{sec:5}, the slack below $4m$. To enforce the span under rounding, clip to $[0,B]$. Independent observational noise need not realize worst-case midpoints. No lower bound for that noise law follows here.
+
+\subsubsection*{A finite separation and a failed diagnostic}
+
+For $n = 4H^2$ use $H$ blocks, then $H$ groups of four in the selected block. Use null weight $8n$ and null value zero, real presence 1 and signed binary position bits. Boost first-batch hits to $256n$. Boost second-batch hits within each four-slot group in order to $n$ times 16.384, 40.96, 102.4 and 256. A last hit has fraction at least $32000/53093 > 3/5$ by summing all possible preceding weights and $9n$ background. Its bits survive error $1/8$. Threshold presence at $3/8$, since an empty head has mean $1/9$. For $H = 128$, $\varepsilon = 1/8$, Section~\ref{sec:2} gives $K = 62$. A deterministic batch of 256 heads covers at most 31,744 changes, fewer than the required 32,768. The two batches recover 65,536 records. This example alone does not rule out randomized one-batch readers at that finite size.
+
+For $n = 1{,}024$ and $H = 16$, an initial sweep with this binary encoding attained only 34.375\% on dense prefixes in one batch. It used contiguous or striped chunks and 23 geometric ratios, with perturbation $-1/32$ times the target code on every head. The same sweep reached 100\% on the sparse pattern with hits at the target, one earlier and 32 earlier where present. A width-32 alternative assigns one bipolar coordinate per local position, and geometric ratio $29/25$ ending at $256n$. The last hit in a chunk has mass above 0.138. An inactive slot gets at most $1/(9n)$. Threshold the bipolar responses midway to tolerate $1/8$. The following test removes even the extra width.
+
+\subsection{A parallel code of width 11}\label{sec:8.1}
+
+\begin{proposition}\label{thm:3}
+With $n = 1{,}024$, $C = 256$ and $\varepsilon = 1/32$, one batch of 32 heads of width 11 always recovers the last hit.
+\end{proposition}
+
+\noindent\textbf{Proof}\enspace
+Divide the table into contiguous chunks of 32. Give all records and the null baseline weight 1. Head $h$ adds $(n+1)w_{i}$ to each hit at local position $i$ of its own chunk, where
+\[
+ w_i=250\,(25/32)^{31-i},\qquad i=0,\ldots,31.
+\]
+
+The maximum weight $1+250(n+1)$ lies below $256n$. Coordinates 0 through 7 encode $i\bmod 8$ by a single nonzero value with sign $(-1)^{\lfloor i/8\rfloor}$. Coordinates 8 through 10 indicate the three suffixes starting at 8, 16 and 24. Set the null to zero and choose a constant vector on real records outside the chunk so each column sums to zero. Its absolute entries are at most $24/992$. Each clean coordinate is now the weighted sum over local hits divided by one plus their total $w$.
+
+\subsubsection*{Decoding and certificate}
+
+If $j$ is the latest local hit, its own excess share $w_{j}/(1+\sum_{i\le j} w_{i})$ is at least 0.106. Threshold the three suffixes at 0.05 to identify the last occupied eight-slot group, defaulting to the first. In that group test each residue with the group's sign. For positions before 16 use threshold 0.05 and thereafter use 0.14.
+
+The true test at $j$ is bounded below by
+\[
+ \frac{w_j-\sum_{a\ge0}w_{j-8-16a}}{1+\sum_{i\le j}w_i},
+\]
+with negative subscripts omitted. This discards positive terms in the numerator and enlarges the denominator. A later candidate $i$ in the same group has no positive contribution before $i=16$. Otherwise its only possible positive contribution is from $i-16$. The latest hit in the group supplies at least $w_{8 \lfloor i/8\rfloor}$, so the false test is at most
+\[
+ \frac{w_{i-16}}{1+w_{i-16}+w_{8\lfloor i/8\rfloor}}.
+\]
+
+Checking these 32 rational inequalities gives margins above 0.044 for both tests. For an empty chunk all clean outputs are zero. Take the last passing candidate globally, or report absence. This proof covers every hit pattern and all allowed errors. The 34.375\% figure is a property of a particular decoder and score family.\nobreak\hfill\BlackBox\par\smallskip
+
+\section{Tests with learned matching}\label{sec:9}
+
+A synthetic record contains a fresh 32-dimensional standard Gaussian key with independent Gaussian corruption of standard deviation 0.45, plus 16 independent nuisance coordinates. A query is another observation of the target key. Hits share the clean key. Each record carries an independent uniform four-way payload. One bias-free 48-to-32 linear projection is shared by records and queries. The logit $z$ is 26 times projected cosine similarity minus 26 times a learned threshold. We trained its 1,537 parameters on matching labels with binary cross entropy, Adam at 0.008, 320 batches of 24 length-64 episodes with four hits. Tests use new keys. The controllers and address maps are fixed.
+
+Each results column in Table~\ref{tab:154} counts exact last positions out of 576 histories of length 1,024, pooled across seeds 17, 23 and 47. The last column has a uniform positive prefix length. All data are generated. Noise on normalized outputs is uniform in $[-1/32,1/32]$. Only the second experiment below reports payload answers.
+
+\begin{table}[!htb]
+\centering
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrr@{}}
+\toprule
+Reader & 1 hit & 8 hits & Prefix \\
+\midrule
+Hard two rounds, scan, wide or cyclic & 498 & 556 & 496 \\
+Soft two rounds & 531 & 557 & 529 \\
+One batch, ratio 1.3 or fixed replay & 275 & 322 & 240 \\
+One batch, random balanced partition & 259 & 289 & 38 \\
+Highest score & 570 & 79 & 2 \\
+Linear position bias, slope 0.002 & 570 & 189 & 7 \\
+Stick weighting & 476 & 554 & 472 \\
+Sparsemax sieve then stick weighting & 570 & 186 & 10 \\
+Last with $z$ above 2 & 552 & 557 & 558 \\
+\bottomrule
+\end{tabular*}
+\caption{Exact last positions out of 576 histories per column at length 1,024.}\label{tab:154}
+\end{table}
+
+\textbf{Controls.} Hard matching uses $z > 0$. Two rounds use Section~\ref{sec:8}'s four-slot reader. Soft matching scales each designated log weight by $\operatorname{sigmoid}(z)$. Replaying the two fixed halves of a parallel batch gives identical concatenated observations. The position bias adds slope times index.
+
+Stick scoring maximizes $\operatorname{sigmoid}(z)$ times the product of later failure probabilities, with an optional sparsemax support filter \citep{tan,liu}. These are score-level adaptations. The scan, index, top score and sequential methods see individual scores or matches outside our access model. Extra thresholds and temperatures are exploratory.
+
+\textbf{Direct answers.} Appending four one-hot payload coordinates and decoding the winning head's largest payload entry gives 517, 560 and 515 correct for hard two rounds, 537, 559 and 538 for soft two rounds, and 293, 389 and 315 for the fixed parallel baseline. The threshold-2 scan with a separate payload lookup gets 553, 562 and 565. Repeated payloads can conceal wrong positions. The experiment gives no consistent advantage over explicit selection.
+
+\subsection{Text and version selection}\label{sec:9.1}
+
+\textbf{BANKING77 \citep{bank}.} A word and character TF-IDF linear SVM fitted to 10,003 training utterances assigns 2,799 of 3,080 test intents correctly. We simulate 1,920 histories with 1,024 entries, one query utterance, and 1, 3, 8 or 20 other test utterances of the same intent at random slots. Distractors come from other intents with replacement. The reader receives predicted matches, without ground-truth flags. Table~\ref{tab:160} reports position recovery.
+
+\begin{table}[!htb]
+\centering
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrr@{}}
+\toprule
+Position method & Correct & Percent \\
+\midrule
+Two rounds, cyclic or last prediction & 1,313 & 68.39 \\
+Soft probability with stick scoring & 1,322 & 68.85 \\
+Two rounds with soft local scores & 1,330 & 69.27 \\
+Sparsemax sieve with stick scoring & 1,051 & 54.74 \\
+\bottomrule
+\end{tabular*}
+\caption{BANKING77 position recovery over 1,920 simulated histories.}\label{tab:160}
+\end{table}
+
+The soft score is the dot product of intent distributions from a softmax of 16 times the SVM scores. For stick scoring use its log odds. The hard rule selected a later unrelated item in 431 histories and an earlier item or none in 176. In zero-based row 0 of seed 412 it chose slot 644 instead of 215, zero-based, even with a correctly classified query. The hard two-batch reader returned the correct synthetic payload in 1,445 histories. The utterances recur across histories. Small differences here do not establish a population gain.
+
+\textbf{LongMemEval \citep{wu}.} Use 72 answerable knowledge-update questions with two sessions supplied by the oracle split. Word unigram and bigram TF-IDF similarity among annotated user turns chose later evidence 39 times and earlier evidence 33 times. The latest annotated user turn was in the later session in all 72 cases. Without those flags at inference, maximum similarity found later annotated evidence 23 times, and taking the last user turn found it zero times. Stick scoring on 24 times similarity minus 3 found it 41 times. Earlier evidence can also be needed. These are retrieval diagnostics, with no language-model answer evaluation.
+
+\subsection{What happens on unseen intents?}\label{sec:9.2}
+
+The previous classifier has seen all 77 intent categories during training. In a separate transfer test, we held out intents 60 through 76 entirely. The remaining 7,813 training sentences fit word unigram and bigram and character 3--5 gram TF-IDF representations. Using 24,000 balanced training pairs, we fitted a logistic model with the two cosines as features and an intercept. Its test-time inputs are texts only. We used each of the 680 held-out test utterances as a query. Eight different same-intent sentences were put into each history, with random distractors from the other held-out intents.
+
+\begin{table}[!htb]
+\centering
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrr@{}}
+\toprule
+Outcome out of 680 & 64 records & 1,024 records \\
+\midrule
+Two rounds or last prediction & 299 & 114 \\
+Highest pair score & 77 & 58 \\
+Stick score with shifted logit & 320 & 69 \\
+Sparsemax sieve with stick score & 99 & 71 \\
+Hard reader's direct payload & 391 & 248 \\
+Later false match & 141 & 466 \\
+\bottomrule
+\end{tabular*}
+\caption{Transfer to 17 unseen intents. Each column uses 680 queries.}\label{tab:166}
+\end{table}
+
+In Table~\ref{tab:166}, the hard rule accepts logits above 2. The stick baseline subtracts 2 before applying the hazard. The sieve uses unshifted scores. A true match indicator is used only for training, sampling and evaluation. At 1,024 slots the 11-coordinate parallel code reproduced the same selected indices as hard two-round reading. The results identify a bottleneck in recognizing updates that belong to the requested object. These are synthetic histories made from real sentences. Repeated distractors and shared test queries preclude treating the cells as independent replications.
+
+\subsubsection*{Practical resource accounting}
+
+\textbf{Cost.} A dense implementation scores $2Hn$ pairs and reads $O(Hn(r+d))$ scalars, with two serial reductions and a route for the adaptive version. Separate local key and value projections from width $p$ could cost $2Hp(r+d)$ weights and that many multiply-adds per record. Our tests share the metric, cache position features and sum baseline terms analytically. Three median-of-51 CPU timings for batches of 16 gave medians of 2.66 ms for the shared metric, 0.96 ms for hard two rounds including payloads, 0.35 ms for cyclic positions and 0.022 ms for a last-positive scan after thresholding. These are separate component timings on an i9-13900HX. They do not measure a trained Transformer's end-to-end latency.
+
+With the length-1,024 test configuration, 32 dense float32 key coordinates and 15 value coordinates per head at 32 slots would require 5.875 MiB per history if materialized independently. The metric's shared projected keys cost 128 KiB in float32. The code builds local indicators, pays a second indexing step for routing, and uses array temporaries. These storage figures exclude temporaries and allocator overhead. If a field is already indexed, even the initial scan may be unnecessary.
+
+\subsection{Training on the final answer}\label{sec:9.3}
+
+We also trained two dot-product readers from the four-way payload loss alone. Both have 10,340 trainable parameters, eight calls, 24 key coordinates and eight value coordinates per head. Each query is a fresh random unit vector in 16 dimensions, copied exactly at the hit positions. Other keys are independent unit vectors. Values concatenate a one-hot payload with four bounded position features. An exact external key scan would solve every example. This experiment isolates learning inside a restricted reader.
+
+Keys concatenate content with eight learned projections of position features. The normalized query-key dot product is multiplied by $\log(256n)/2$. Calls use a common initial query with learned corrections. In the adaptive reader a projection of the query is added to the first four replies before a $\tanh$ and a linear map that specifies the next four queries. The parallel reader uses only the projected query in that branch. Both classify the concatenated replies through a 64-unit hidden layer. Removing the feedback after training is a separate ablation.
+
+\subsubsection*{The sign of the difference changes}
+
+Use the same initialization within each seed, AdamW, 1,200 steps, 32 histories of length 64 per step and independent uniform coordinate noise of radius $1/32$, shared across the pair. Cycle through three hit counts. After observing a reversal, replace training count 4 by 24 while retaining counts 1 and 8. Table~\ref{tab:177} gives correct final answers on the same length-1,024 tests out of 1,536 per row across three seeds.
+
+\begin{table}[!htb]
+\centering
+\small
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrr@{}}
+\toprule
+Training hits & Test hits & Parallel & Adaptive & Feedback removed \\
+\midrule
+1, 4, 8 & 1 & 1,073 & 1,156 & 793 \\
+1, 4, 8 & 8 & 1,221 & 1,259 & 603 \\
+1, 4, 8 & 24 & 1,059 & 1,003 & 486 \\
+\addlinespace
+1, 24, 8 & 1 & 1,044 & 1,180 & 966 \\
+1, 24, 8 & 8 & 1,103 & 1,173 & 590 \\
+1, 24, 8 & 24 & 1,246 & 1,333 & 443 \\
+\bottomrule
+\end{tabular*}
+\caption{Correct final answers out of 1,536 at length 1,024. Training length was 64.}\label{tab:177}
+\end{table}
+
+At 24 test hits, paired adaptive-minus-parallel counts changed from $-25$, $-8$, $-23$ to $+20$, $+21$, $+46$. With test noise removed the corresponding pooled gaps were $-50$ and $+84$. At eight hits after the change one seed still favored parallel reading. We changed both the frequency mix and its mean. This diagnostic does not establish a universal ordering.
+
+For the original schedule, median training times excluding sampling were 10.9 s and 13.8 s. Median forward times including projection at batch 16 were 11.86 and 15.22 ms, respectively. These runs match call count, parameter count and examples. CPU time differs. No comparison at equal wall time is implied.
+
+\section{Related work and scope}\label{sec:10}
+
+\textbf{Earlier retrieval mechanisms.} \citet{tan} study repeated associative recall with stick-breaking attention. \citet{liu} separate sparse filtering and temporal resolution. The earlier Sieve manuscript's equation (7) assigns sigmoid hazards only to survivors. This uses exact zeros and a nonlocal product. We verified the NeurIPS listing and abstract, and passages from an earlier manuscript. Access to the final manuscript was incomplete. \citet{bro} defines latest exact match as a hard operator. Our question concerns what remains feasible with strictly positive softmax weights and bounded, corrupted readouts. We make no priority claim for last-match retrieval, block search, filtering, or hashing.
+
+\textbf{Frozen history.} \citet[Prop.~3 and App.~E.6]{xie} use two frozen-context queries to locate a last zero and a first one for ORDERED. Their first score is $2(in-x_{i}n^2)$, the second its negative, and the values include $i$. Their constant decision margin is measured at the final classifier. Rescaling $i$ to $i/n$ loses constant resolution between neighboring positions, and the score span can grow quadratically. Their finite-precision communication results for other functions do not give the head-call bounds here.
+
+\textbf{Lower bounds.} \citet{hahn} analyzes sensitivity in self-attention. \citet{raj} use polynomial cancellation for parity with an attention-only readout. \citet{hayase} study row concentration via gaps. Our path argument charges sensitivity across edits, allowing arbitrary decoding. Ordered parallel search \citep{snir} and noisy decision trees \citep{goyal} have different primitives. The parity of the last index is the decision list ODD-MAX-BIT \citep{pod}. Bounds on the weight of one polynomial threshold representation need not constrain an arbitrary decoder of several normalized averages.
+
+\textbf{Geometry and isolation.} \citet{sui} study approximation rank on a fixed attention matrix, including a related spherical scaling in the preprint and its revision. Here a changing table yields only one-sided comparisons. Coloring and normalization recover separated points of one dimension less. Isolation is standard in sparse recovery \citep{kap}. Our construction uses a weighted suffix observation to budget calls and nested partitions to survive adaptive perturbations. Selective families \citep{cle} motivate asking which items can be isolated. Our obstruction needs ordered, simultaneous masking, with old mass retained.
+
+\textbf{Verification.} Lean checks the real path inequalities, both edge counts, a finite-weight random bound, a scalar decoder, the deterministic obstruction for block restrictions and key lemmas for hashing and geometry. The manuscript gives the asymptotics, full randomized assembly and geometric reductions. See \href{https://github.com/Myles-Li/robust-latest-read/blob/v1.0.1/PROOFS.md}{\texttt{PROOFS.md}} for exact interfaces. AI assistance was used in research, proof development, programming and writing. The work has not undergone external peer review.
+
+\begin{thebibliography}{16}
+\raggedright
+
+\bibitem[Tan et~al.(2025)]{tan}
+{[1]}~S. Tan et al. Scaling Stick-Breaking Attention. ICLR 2025. \href{https://arxiv.org/abs/2410.17980v2}{arXiv:2410.17980v2}.
+
+\bibitem[Liu et~al.(2026)]{liu}
+{[2]}~Z. Liu, D. Wu, J. Chen and D. Huang. State-Resolving Attention for Length-Extrapolating Transformers. \href{https://neurips.cc/virtual/2026/poster/148318}{NeurIPS 2026 poster 148318}. OpenReview \href{https://openreview.net/forum?id=yhRk81TgYO}{\texttt{yhRk81TgYO}}. For the earlier formulation see Sieve Attention, OpenReview \href{https://openreview.net/forum?id=ACIyd1pJLz}{\texttt{ACIyd1pJLz}}, and the indexed manuscript \href{https://openreview.net/pdf/7ef6640a658739a2b1e5f0e8f1e61ad6b730446f.pdf}{\texttt{7ef6640a658739a2b1e5\allowbreak f0e8f1e61ad6b730446f}}, pp. 4--7. The two versions are distinguished in Section~\ref{sec:10}.
+
+\bibitem[Br\"osamle(2026)]{bro}
+{[3]}~M. Br\"osamle. Latest Exact Match Attention. Preprint, \href{https://arxiv.org/abs/2609.25802}{arXiv:2609.25802}.
+
+\bibitem[Xie et~al.(2026)]{xie}
+{[4]}~Q. Xie et al. Expressivity Gains and Frozen-KV Bottlenecks in Looped Transformers. Preprint, \href{https://arxiv.org/abs/2612.12433}{arXiv:2612.12433}, pp. 5, 18--19.
+
+\bibitem[Hahn(2020)]{hahn}
+{[5]}~M. Hahn. Theoretical Limitations of Self-Attention in Neural Sequence Models. TACL 8, 2020. \href{https://aclanthology.org/2020.tacl-1.11/}{ACL Anthology 2020.tacl-1.11}.
+
+\bibitem[Rajaraman et~al.(2026)]{raj}
+{[6]}~R. Rajaraman, R. Sundaram and A. Tesfaye. The Head Complexity of Boolean Functions in Single-Layer Attention. Preprint, \href{https://arxiv.org/abs/2609.04046v1}{arXiv:2609.04046v1}.
+
+\bibitem[Hayase and Karakida(2026)]{hayase}
+{[7]}~T. Hayase and R. Karakida. A Unified Framework for Critical Scaling of Inverse Temperature in Self-Attention. Preprint, \href{https://arxiv.org/abs/2605.12697v1}{arXiv:2605.12697v1}.
+
+\bibitem[Snir(1985)]{snir}
+{[8]}~M. Snir. On Parallel Searching. SIAM Journal on Computing 14, 1985. DOI \href{https://doi.org/10.1137/0214051}{10.1137/0214051}.
+
+\bibitem[Goyal and Saks(2010)]{goyal}
+{[9]}~N. Goyal and M. Saks. Rounds vs. Queries Tradeoff in Noisy Computation. Theory of Computing 6, 2010, article 6.
+
+\bibitem[Podolskii and Proskurin(2022)]{pod}
+{[10]}~V. Podolskii and N. V. Proskurin. Polynomial Threshold Functions for Decision Lists. ISAAC 2022. LIPIcs 248, article 52. DOI \href{https://doi.org/10.4230/LIPIcs.ISAAC.2022.52}{10.4230/LIPIcs.ISAAC.2022.52}.
+
+\bibitem[Casanueva et~al.(2020)]{bank}
+{[11]}~I. Casanueva et al. Efficient Intent Detection with Dual Sentence Encoders. NLP for Conversational AI, 2020. Dataset \href{https://huggingface.co/datasets/PolyAI/banking77}{PolyAI/banking77}.
+
+\bibitem[Wu et~al.(2025)]{wu}
+{[12]}~D. Wu et al. LongMemEval. ICLR 2025. \href{https://arxiv.org/abs/2410.10813v2}{arXiv:2410.10813v2}. Dataset \href{https://huggingface.co/datasets/xiaowu0162/longmemeval-cleaned}{xiaowu0162/longmemeval-cleaned}, oracle split.
+
+\bibitem[Sui et~al.(2026)]{sui}
+{[13]}~Y. Sui, J. Zhang and Y. Tang. Intrinsic Interaction Geometry Controls the Low-Rank Complexity of Softmax Attention. Preprint, \href{https://arxiv.org/abs/2608.28150v2}{arXiv:2608.28150v2}. Initial title and authorship differ in v1.
+
+\bibitem[Kapralov(2017)]{kap}
+{[14]}~M. Kapralov. Sample Efficient Estimation and Recovery in Sparse FFT via Isolation on Average. FOCS 2017. \href{https://arxiv.org/abs/1708.04544}{arXiv:1708.04544}.
+
+\bibitem[Clementi et~al.(2003)]{cle}
+{[15]}~A. E. F. Clementi, A. Monti and R. Silvestri. Distributed Broadcast in Radio Networks of Unknown Topology. Theoretical Computer Science 302, 2003.
+
+\bibitem[Jowhari et~al.(2010)]{jow}
+{[16]}~H. Jowhari, M. Sa\u{g}lam and G. Tardos. Tight Bounds for $L_p$ Samplers, Finding Duplicates in Streams, and Related Problems. \href{https://arxiv.org/abs/1012.4889}{arXiv:1012.4889}.
+
+\end{thebibliography}
+\end{document}
